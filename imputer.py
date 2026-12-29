@@ -1,4 +1,4 @@
-# Author: Arkadiusz Pajda
+# Author: Arkadiusz Pajda <arkadiusz.pajda.97@onet.pl>
 # License: BSD 3 clause
 
 from sklearn.base import BaseEstimator, TransformerMixin
@@ -19,21 +19,21 @@ import base64
 from autoimpute.visuals import plot_imp_dists, plot_imp_boxplots
 
 
+
 class Imputer(BaseEstimator, TransformerMixin):
-    def __init__(
-        self,
-        list_num_cols,
-        list_cat_cols,
-        imp_custom_mapping=None,
-        n_iter=5,
-        n_iter_pmm=1,
-        seed=42,
-        max_rows=1000,
-        top_n_predictors=2,
-        verbose: bool = True,
-        save_plots: bool = True,
-        save_path: str = "reports/imputer.html",
-    ):
+    def __init__(self, 
+                 list_num_cols, 
+                 list_cat_cols, 
+                 imp_custom_mapping=None, 
+                 n_iter=5, 
+                 n_iter_pmm=1,
+                 seed=42, 
+                 max_rows=1000,
+                 top_n_predictors=2,
+                 verbose: bool = True,
+                 save_plots: bool = True,
+                 save_path: str = "reports/imputer.html"
+                 ):
         self.list_num_cols = list_num_cols
         self.list_cat_cols = list_cat_cols
         self.imp_custom_mapping = imp_custom_mapping
@@ -77,9 +77,8 @@ class Imputer(BaseEstimator, TransformerMixin):
         )
         warnings.filterwarnings(
             "ignore", category=UserWarning, module="autoimpute.visuals"
-        )
+            )
         self.logger = logging.getLogger(__name__)
-
     @property
     def save_path(self):
         """
@@ -92,10 +91,10 @@ class Imputer(BaseEstimator, TransformerMixin):
             base, ext = os.path.splitext(self._base_save_path)
             self._timestamped_save_path = f"{base}_{timestamp}{ext}"
         return self._timestamped_save_path
-
+    
     def get_params(self, deep=True):
-        """
-        Nadpisuje get_params, by zwrócić oryginalną
+        """ 
+        Nadpisuje get_params, by zwrócić oryginalną 
         wartość save_path, co umożliwi poprawne klonowanie obiektu.
         """
         params = super().get_params(deep=deep)
@@ -105,16 +104,21 @@ class Imputer(BaseEstimator, TransformerMixin):
     def fit(self, X, y=None):
         df = X.copy()
         self.X = df.copy()
-        (self.strat_map, self.pmm_strat_map, self.non_pmm_strat_map, self.miss_df) = (
-            self.prepare_imputer_strategies(df)
-        )
+        (
+            self.strat_map,
+            self.pmm_strat_map,
+            self.non_pmm_strat_map,
+            self.miss_df
+        ) = self.prepare_imputer_strategies(df)
 
         # Fit imputer for non-PMM columns
         self.imputer_non_pmm = self._fit_non_pmm_imputer()
 
         # Fit PMM imputers per column
         self.top_predictors_dict = self._get_top_predictors_for_pmm_columns()
-        self.imputers_pmm_dict, self.fitted_pmm_results = self._fit_pmm_imputers()
+        self.imputers_pmm_dict, self.fitted_pmm_results = (
+            self._fit_pmm_imputers()
+            )
 
         return self
 
@@ -133,12 +137,11 @@ class Imputer(BaseEstimator, TransformerMixin):
             with open(self.save_path, "w", encoding="utf-8") as f:
                 f.write(html_report)
             if self.verbose:
-                self.logger.info(
-                    "Raport HTML został zapisany do pliku %s", self.save_path
-                )
+                self.logger.info("Raport HTML został zapisany " 
+                                 "do pliku %s", self.save_path)
                 self.logger.info("\n")
         return df
-
+    
     def fit_transform(self, X, y=None):
         self.fit(X, y)
         return self.transform(X)
@@ -160,54 +163,47 @@ class Imputer(BaseEstimator, TransformerMixin):
                 strat_map[col] = method
 
         valid_missing_cols = set(missing_num + missing_cat)
-        strat_map = {
-            col: method
-            for col, method in strat_map.items()
-            if col in valid_missing_cols
-        }
+        strat_map = {col: method for col, method in strat_map.items() 
+                     if col in valid_missing_cols}
 
-        non_pmm_strat_map = {
-            col: method for col, method in strat_map.items() if method != "pmm"
-        }
-        pmm_strat_map = {
-            col: method for col, method in strat_map.items() if method == "pmm"
-        }
+        non_pmm_strat_map = {col: method for col, method in strat_map.items() 
+                             if method != "pmm"}
+        pmm_strat_map = {col: method for col, method in strat_map.items() 
+                         if method == "pmm"}
 
         self.missing_table_ = Imputer.missing_data(df)
         return strat_map, pmm_strat_map, non_pmm_strat_map, miss_df
 
     def _fit_non_pmm_imputer(self):
-        self.non_pmm_num_cols_ = [
-            col for col in self.non_pmm_strat_map if col in self.list_num_cols
-        ]
-        self.non_pmm_cat_cols_ = [
-            col for col in self.non_pmm_strat_map if col in self.list_cat_cols
-        ]
+        self.non_pmm_num_cols_ = [col for col in self.non_pmm_strat_map 
+                                  if col in self.list_num_cols]
+        self.non_pmm_cat_cols_ = [col for col in self.non_pmm_strat_map 
+                                  if col in self.list_cat_cols]
 
         self.imputer_non_pmm_num = None
         self.imputer_non_pmm_cat = None
 
         if self.non_pmm_num_cols_:
             imp_num = MultipleImputer(
-                strategy={
-                    col: self.non_pmm_strat_map[col] for col in self.non_pmm_num_cols_
-                },
+                strategy={col: self.non_pmm_strat_map[col] for col 
+                          in self.non_pmm_num_cols_},
                 n=self.n_iter,
                 return_list=True,
-                seed=self.seed,
+                seed=self.seed
             )
-            self.imputer_non_pmm_num = imp_num.fit(self.miss_df[self.non_pmm_num_cols_])
+            self.imputer_non_pmm_num = imp_num.fit(
+                self.miss_df[self.non_pmm_num_cols_])
 
         if self.non_pmm_cat_cols_:
             imp_cat = MultipleImputer(
-                strategy={
-                    col: self.non_pmm_strat_map[col] for col in self.non_pmm_cat_cols_
-                },
+                strategy={col: self.non_pmm_strat_map[col] for col 
+                          in self.non_pmm_cat_cols_},
                 n=self.n_iter,
                 return_list=True,
-                seed=self.seed,
+                seed=self.seed
             )
-            self.imputer_non_pmm_cat = imp_cat.fit(self.miss_df[self.non_pmm_cat_cols_])
+            self.imputer_non_pmm_cat = imp_cat.fit(
+                self.miss_df[self.non_pmm_cat_cols_])
 
         return (self.imputer_non_pmm_num, self.imputer_non_pmm_cat)
 
@@ -216,7 +212,8 @@ class Imputer(BaseEstimator, TransformerMixin):
 
         # Imputacja numeryczna
         if self.non_pmm_num_cols_ and self.imputer_non_pmm_num:
-            cols = [col for col in self.non_pmm_num_cols_ if col in df.columns]
+            cols = [col for col in self.non_pmm_num_cols_ 
+                    if col in df.columns]
             df_input = df[cols]
             result = self.imputer_non_pmm_num.transform(df_input)
             df_avg = sum([r[1][cols] for r in result]) / len(result)
@@ -224,13 +221,16 @@ class Imputer(BaseEstimator, TransformerMixin):
 
         # Imputacja kategoryczna
         if self.non_pmm_cat_cols_ and self.imputer_non_pmm_cat:
-            cols = [col for col in self.non_pmm_cat_cols_ if col in df.columns]
+            cols = [col for col in self.non_pmm_cat_cols_ 
+                    if col in df.columns]
             df_input = df[cols]
             result = self.imputer_non_pmm_cat.transform(df_input)
 
             for col in cols:
                 imputations = [r[1][col] for r in result]
-                mode_series = self._majority_vote_across_iterations(imputations)
+                mode_series = (
+                    self._majority_vote_across_iterations(imputations)
+                    )
                 mask_na = df_result[col].isna()
                 df_result.loc[mask_na, col] = mode_series[mask_na]
 
@@ -254,10 +254,10 @@ class Imputer(BaseEstimator, TransformerMixin):
                     min_child_samples=300,
                     learning_rate=0.1,
                     subsample=0.8,
-                    colsample_bytree=0.8,
+                    colsample_bytree=0.8
                 )
-                if is_binary
-                else LGBMRegressor(
+                if is_binary else
+                LGBMRegressor(
                     force_col_wise=True,
                     random_state=self.seed,
                     n_estimators=50,
@@ -265,7 +265,7 @@ class Imputer(BaseEstimator, TransformerMixin):
                     min_child_samples=300,
                     learning_rate=0.1,
                     subsample=0.8,
-                    colsample_bytree=0.8,
+                    colsample_bytree=0.8
                 )
             )
 
@@ -273,7 +273,7 @@ class Imputer(BaseEstimator, TransformerMixin):
                 estimator=model,
                 step=1,
                 n_features_to_select=min(self.top_n_predictors, X.shape[1]),
-                verbose=0,
+                verbose=0
             )
             selector.fit(X, y)
             selected = list(X.columns[selector.support_])
@@ -284,25 +284,24 @@ class Imputer(BaseEstimator, TransformerMixin):
         imputers = {}
         fitted = {}
         for col, predictors in self.top_predictors_dict.items():
-            strat = {col: "pmm"}
+            strat = {col: 'pmm'}
             cols_needed = list(set([col] + predictors))
             df_sub = self.miss_df[cols_needed].copy()
-            df_sample = df_sub.sample(
-                n=min(self.max_rows, len(df_sub)), random_state=self.seed
-            )
+            df_sample = df_sub.sample(n=min(self.max_rows, len(df_sub)), 
+                                      random_state=self.seed)
 
             imp = MultipleImputer(
                 strategy=strat,
                 predictors={col: predictors},
                 n=self.n_iter_pmm,
                 return_list=True,
-                seed=self.seed,
+                seed=self.seed
             )
             fit_result = imp.fit(df_sample)
             imputers[col] = imp
             fitted[col] = fit_result
         return imputers, fitted
-
+    
     def _transform_pmm_columns(self, df):
         result_pmm = {}
         for col, imputer in self.imputers_pmm_dict.items():
@@ -312,17 +311,18 @@ class Imputer(BaseEstimator, TransformerMixin):
             fitted = self.fitted_pmm_results[col]
             imputed_versions = fitted.transform(df_sub)
             result_pmm[col] = imputed_versions
-            avg_series = sum([d[1][col] for d in imputed_versions]) / len(
-                imputed_versions
-            )
+            avg_series = (sum([d[1][col] for d in imputed_versions]) 
+                          / len(imputed_versions))
             mask_na = df[col].isna()
             df.loc[mask_na, col] = avg_series[mask_na]
         self.result_pmm = result_pmm
         return df
-
+    
     def report_imputation(
-        self, df: pd.DataFrame, output_filename: Optional[str] = None
-    ) -> str:
+            self, 
+            df: pd.DataFrame, 
+            output_filename: Optional[str] = None
+            ) -> str:
         if output_filename is None:
             output_filename = self.save_path
 
@@ -349,20 +349,12 @@ class Imputer(BaseEstimator, TransformerMixin):
             result_num = self.imputer_non_pmm_num.transform(df[cols])
 
             for col in cols:
-                miss_pct = (
-                    missing.at[col, "Missing Percentage [%]"]
-                    if col in missing.index
-                    else 0
-                )
+                miss_pct = (missing.at[col, "Missing Percentage [%]"] 
+                            if col in missing.index else 0)
                 strategy = self.non_pmm_strat_map.get(col, "N/A")
                 html_parts += self._generate_numeric_plots(
-                    col,
-                    df[col],
-                    result_num,
-                    self.imputer_non_pmm_num,
-                    miss_pct,
-                    strategy,
-                )
+                    col, df[col], result_num, self.imputer_non_pmm_num, 
+                    miss_pct, strategy)
                 html_parts.append("<hr>")
 
         # --- CATEGORICAL ---
@@ -372,15 +364,11 @@ class Imputer(BaseEstimator, TransformerMixin):
             imputed_df_cat = result_cat[0][1]
 
             for col in cols:
-                miss_pct = (
-                    missing.at[col, "Missing Percentage [%]"]
-                    if col in missing.index
-                    else 0
-                )
+                miss_pct = (missing.at[col, "Missing Percentage [%]"] 
+                            if col in missing.index else 0)
                 strategy = self.non_pmm_strat_map.get(col, "N/A")
                 html_parts += self._generate_categorical_plots(
-                    col, df[col], imputed_df_cat[col], miss_pct, strategy
-                )
+                    col, df[col], imputed_df_cat[col], miss_pct, strategy)
                 html_parts.append("<hr>")
 
         return html_parts
@@ -393,14 +381,15 @@ class Imputer(BaseEstimator, TransformerMixin):
 
         html_parts = []
         html_parts.append(
-            "<div class='column-section'><h2>"
+            "<div class='column-section'><h2>" 
             "Rozkłady imputacji PMM (iteracje + dane obserwowane)</h2>"
-        )
+            )
 
         missing_perc_map = {}
         if hasattr(self, "missing_table_"):
-            missing_perc_map = self.missing_table_["Missing Percentage [%]"].to_dict()
-
+            missing_perc_map = (self.missing_table_["Missing Percentage [%]"]
+                                .to_dict())
+            
         if not hasattr(self, "result_pmm"):
             return ["<p>Brak wyników imputacji PMM.</p>"]
 
@@ -412,13 +401,8 @@ class Imputer(BaseEstimator, TransformerMixin):
             ax_kde.set_title(title_text, fontsize=12)
 
             for i, (_, df_imp) in enumerate(imputed_versions):
-                sns.kdeplot(
-                    df_imp[col],
-                    label=f"{col}_{i + 1}",
-                    linewidth=2.5,
-                    alpha=0.7,
-                    ax=ax_kde,
-                )
+                sns.kdeplot(df_imp[col], label=f"{col}_{i+1}", 
+                            linewidth=2.5, alpha=0.7, ax=ax_kde)
 
             obs_values = None
             if hasattr(self, "X") and col in self.X.columns:
@@ -426,25 +410,21 @@ class Imputer(BaseEstimator, TransformerMixin):
                 imputed_idx = set()
                 for _, df_imp in imputed_versions:
                     imputed_idx.update(df_imp.index[df_imp[col].isna()])
-                obs_values = observed.drop(index=imputed_idx, errors="ignore").dropna()
+                obs_values = (observed.drop(index=imputed_idx, errors="ignore")
+                              .dropna())
 
                 if not obs_values.empty:
                     counts, bins = np.histogram(obs_values, bins=50)
                     bin_centers = 0.5 * (bins[1:] + bins[:-1])
-                    ax_kde.bar(
-                        bin_centers,
-                        counts / counts.max(),
-                        width=(bins[1] - bins[0]),
-                        label="Observed",
-                        alpha=0.4,
-                        color="black",
-                        edgecolor="gray",
-                    )
+                    ax_kde.bar(bin_centers, counts / counts.max(), 
+                               width=(bins[1] - bins[0]),
+                            label="Observed", alpha=0.4, 
+                            color="black", edgecolor="gray")
 
             ax_kde.set_xlabel("imputed")
             ax_kde.set_ylabel("Density")
-            ax_kde.legend(loc="best", title=None)
-            ax_kde.tick_params(axis="both", labelsize=10)
+            ax_kde.legend(loc='best', title=None)
+            ax_kde.tick_params(axis='both', labelsize=10)
             ax_kde.xaxis.label.set_fontsize(10)
             ax_kde.yaxis.label.set_fontsize(10)
             for label in ax_kde.get_xticklabels():
@@ -468,18 +448,20 @@ class Imputer(BaseEstimator, TransformerMixin):
             for i, (_, df_imp) in enumerate(imputed_versions):
                 vals = df_imp[col].dropna()
                 for val in vals:
-                    box_records.append({"value": val, "source": f"{col}_{i + 1}"})
+                    box_records.append(
+                        {"value": val, "source": f"{col}_{i+1}"})
 
             if obs_values is not None and not obs_values.empty:
                 for val in obs_values:
                     box_records.append({"value": val, "source": "Observed"})
 
             df_box = pd.DataFrame(box_records)
-            sns.boxplot(data=df_box, x="value", y="source", orient="h", ax=ax_box)
+            sns.boxplot(
+                data=df_box, x="value", y="source", orient="h", ax=ax_box)
 
             ax_box.set_xlabel("imputed")
             ax_box.set_ylabel("")
-            ax_box.tick_params(axis="both", labelsize=10)
+            ax_box.tick_params(axis='both', labelsize=10)
             ax_box.xaxis.label.set_fontsize(10)
             ax_box.yaxis.label.set_fontsize(10)
             for label in ax_box.get_yticklabels():
@@ -509,7 +491,15 @@ class Imputer(BaseEstimator, TransformerMixin):
         html_parts.append("</div>")
         return html_parts
 
-    def _generate_numeric_plots(self, col, series, result, imputer, miss_pct, strategy):
+    def _generate_numeric_plots(
+            self, 
+            col, 
+            series, 
+            result, 
+            imputer, 
+            miss_pct, 
+            strategy
+            ):
         html_parts = []
 
         plot_imp_dists(
@@ -519,13 +509,13 @@ class Imputer(BaseEstimator, TransformerMixin):
             title=f"{col}, {miss_pct}%, {strategy}",
             separate_observed=False,
             hist_observed=True,
-            figsize=(6, 2.5),
+            figsize=(6, 2.5)
         )
         fig_dist = plt.gcf()
         if fig_dist._suptitle is not None:
             fig_dist._suptitle.set_fontsize(12)
         for ax in fig_dist.axes:
-            ax.tick_params(axis="both", labelsize=10)
+            ax.tick_params(axis='both', labelsize=10)
             ax.xaxis.label.set_fontsize(10)
             ax.yaxis.label.set_fontsize(10)
             for label in ax.get_xticklabels():
@@ -535,19 +525,23 @@ class Imputer(BaseEstimator, TransformerMixin):
                 for text in legend.get_texts():
                     text.set_fontsize(10)
         buf = io.BytesIO()
-        fig_dist.savefig(buf, format="png", bbox_inches="tight")
+        fig_dist.savefig(buf, format='png', bbox_inches='tight')
         img_dist = base64.b64encode(buf.getvalue()).decode("utf-8")
         buf.close()
         plt.close(fig_dist)
 
         plot_imp_boxplots(
-            imp_col=col, d=result, mi=imputer, title="Boxplots", figsize=(6, 2.5)
+            imp_col=col,
+            d=result,
+            mi=imputer,
+            title="Boxplots",
+            figsize=(6, 2.5)
         )
         fig_box = plt.gcf()
         if fig_box._suptitle is not None:
             fig_box._suptitle.set_fontsize(12)
         for ax in fig_box.axes:
-            ax.tick_params(axis="both", labelsize=10)
+            ax.tick_params(axis='both', labelsize=10)
             ax.xaxis.label.set_fontsize(10)
             ax.yaxis.label.set_fontsize(10)
             for label in ax.get_xticklabels():
@@ -557,14 +551,13 @@ class Imputer(BaseEstimator, TransformerMixin):
                 for text in legend.get_texts():
                     text.set_fontsize(10)
         buf = io.BytesIO()
-        fig_box.savefig(buf, format="png", bbox_inches="tight")
+        fig_box.savefig(buf, format='png', bbox_inches='tight')
         img_box = base64.b64encode(buf.getvalue()).decode("utf-8")
         buf.close()
         plt.close(fig_box)
 
         html_parts.append(
-            f"<h3>{col} (Missing: {miss_pct}%, Strategy: {strategy})</h3>"
-        )
+            f"<h3>{col} (Missing: {miss_pct}%, Strategy: {strategy})</h3>")
         html_parts.append(f"""
         <div style="display: flex;">
             <div style="flex: 1; text-align: center; padding: 10px;">
@@ -579,49 +572,51 @@ class Imputer(BaseEstimator, TransformerMixin):
         return html_parts
 
     def _generate_categorical_plots(
-        self, col, orig_series, imp_series, miss_pct, strategy
-    ):
+            self, 
+            col, 
+            orig_series, 
+            imp_series, 
+            miss_pct, 
+            strategy
+            ):
         html_parts = []
 
         fig_orig, ax_orig = plt.subplots(figsize=(6, 2.5))
         counts_orig = orig_series.astype(str).value_counts()
-        ax_orig.bar(
-            counts_orig.index, counts_orig.values, color="skyblue", edgecolor="black"
-        )
+        ax_orig.bar(counts_orig.index, counts_orig.values, 
+                    color='skyblue', edgecolor='black')
         ax_orig.set_title(f"Bar Plot (Przed) for {col}")
         ax_orig.title.set_fontsize(12)
-        ax_orig.tick_params(axis="both", labelsize=10)
+        ax_orig.tick_params(axis='both', labelsize=10)
         ax_orig.xaxis.label.set_fontsize(10)
         ax_orig.yaxis.label.set_fontsize(10)
         for label in ax_orig.get_xticklabels():
             label.set_fontsize(8)
         buf = io.BytesIO()
-        fig_orig.savefig(buf, format="png", bbox_inches="tight")
+        fig_orig.savefig(buf, format='png', bbox_inches='tight')
         img_orig = base64.b64encode(buf.getvalue()).decode("utf-8")
         buf.close()
         plt.close(fig_orig)
 
         fig_imp, ax_imp = plt.subplots(figsize=(6, 2.5))
         counts_imp = imp_series.astype(str).value_counts()
-        ax_imp.bar(
-            counts_imp.index, counts_imp.values, color="lightgreen", edgecolor="black"
-        )
+        ax_imp.bar(counts_imp.index, counts_imp.values, 
+                   color='lightgreen', edgecolor='black')
         ax_imp.set_title(f"Bar Plot (Po) for {col}")
         ax_imp.title.set_fontsize(12)
-        ax_imp.tick_params(axis="both", labelsize=10)
+        ax_imp.tick_params(axis='both', labelsize=10)
         ax_imp.xaxis.label.set_fontsize(10)
         ax_imp.yaxis.label.set_fontsize(10)
         for label in ax_imp.get_xticklabels():
             label.set_fontsize(8)
         buf = io.BytesIO()
-        fig_imp.savefig(buf, format="png", bbox_inches="tight")
+        fig_imp.savefig(buf, format='png', bbox_inches='tight')
         img_imp = base64.b64encode(buf.getvalue()).decode("utf-8")
         buf.close()
         plt.close(fig_imp)
 
         html_parts.append(
-            f"<h3>{col} (Missing: {miss_pct}%, Strategy: {strategy})</h3>"
-        )
+            f"<h3>{col} (Missing: {miss_pct}%, Strategy: {strategy})</h3>")
         html_parts.append(f"""
         <div style="display: flex;">
             <div style="flex: 1; text-align: center; padding: 10px;">
@@ -644,14 +639,14 @@ class Imputer(BaseEstimator, TransformerMixin):
             lambda x: all_strategies.get(x, "N/A")
         )
         missing_table = missing_table[
-            ["Strategy", "Missing Percentage [%]", "Missing Count"]
-        ]
+            ["Strategy", "Missing Percentage [%]", "Missing Count"]]
 
-        html_parts.append("<div class='summary'><h3>Podsumowanie braków danych</h3>")
+        html_parts.append(
+            "<div class='summary'><h3>Podsumowanie braków danych</h3>")
         html_parts.append(missing_table.to_html(index=True, border=1))
         html_parts.append("</div>")
         return html_parts
-
+    
     def get_feature_names_out(self, input_features=None):
         """
         Zwraca listę kolumn po transformacji — zakłada, że
@@ -675,16 +670,19 @@ class Imputer(BaseEstimator, TransformerMixin):
             raise AttributeError(
                 "Nie można uzyskać nazw cech — brak input_features i self.X"
             )
-
+    
     @staticmethod
     def missing_data(df: pd.DataFrame) -> pd.DataFrame:
         missing_percent = (df.isnull().mean() * 100).astype(int)
         missing_count = df.isnull().sum()
-        missing_table = pd.DataFrame(
-            {"Missing Percentage [%]": missing_percent, "Missing Count": missing_count}
+        missing_table = (
+            pd.DataFrame({
+                'Missing Percentage [%]': missing_percent,
+                'Missing Count': missing_count
+                })
         )
         return missing_table
-
+    
     @staticmethod
     def check_missing_data(df: pd.DataFrame, df_name: str = None):
         if df_name is None:
@@ -694,45 +692,47 @@ class Imputer(BaseEstimator, TransformerMixin):
                     df_name = name
                     break
             else:
-                df_name = "DataFrame"
-
+                df_name = 'DataFrame'
+        
         missing = Imputer.missing_data(df)
-        missing = missing[missing["Missing Count"] > 0].sort_values(
-            by="Missing Count", ascending=False
-        )
-
+        missing = (missing[missing['Missing Count'] > 0]
+                   .sort_values(by='Missing Count', ascending=False))
+        
         if not missing.empty:
-            missing_columns = ", ".join(missing.index)
-            message = (
-                "Model cannot be created due to missing data in"
-                f" {df_name} DataFrame.\n"
-                f"Missing data in columns: {missing_columns}\n"
-            )
+            missing_columns = ', '.join(missing.index)
+            message = ("Model cannot be created due to missing data in" 
+                       f" {df_name} DataFrame.\n" 
+                       f"Missing data in columns: {missing_columns}\n")
             print(message)
             return missing
-
+        
         print(f"All OK: No missing data in '{df_name}' DataFrame.\n")
         return None
-
+    
     @staticmethod
     def fill_missing_values(df):
         """
         Zamienia wartości NULL na 0 w kolumnach numerycznych.
         """
         df.fillna(
-            {col: 0 for col in df.select_dtypes(include=[np.number]).columns},
-            inplace=True,
-        )
-        categorical_cols = df.select_dtypes(include=["object", "category"]).columns
+            {col: 0 for col 
+             in df.select_dtypes(include=[np.number]).columns}, inplace=True
+             )
+        categorical_cols = (
+            df.select_dtypes(include=['object', 'category']).columns
+            )
         for col in categorical_cols:
             mode_value = df[col].mode()[0]
             df[col].fillna(mode_value, inplace=True)
         return df
-
+    
     @staticmethod
     def fill_miss_tail_w_avg(
-        df: pd.DataFrame, cols: list, date_col: str, cutoff_date: Optional[str] = None
-    ) -> pd.DataFrame:
+        df: pd.DataFrame, 
+        cols: list, 
+        date_col: str, 
+        cutoff_date: Optional[str] = None
+        ) -> pd.DataFrame:
         df = df.copy()
         df[date_col] = pd.to_datetime(df[date_col])
         for col in cols:
@@ -748,7 +748,7 @@ class Imputer(BaseEstimator, TransformerMixin):
                 mask = df[date_col] <= current_cutoff
                 df.loc[mask, col] = df.loc[mask, col].fillna(mean_val)
         return df
-
+    
     @staticmethod
     def fill_miss_w_avg(df: pd.DataFrame, cols: list) -> pd.DataFrame:
         df = df.copy()
@@ -757,15 +757,15 @@ class Imputer(BaseEstimator, TransformerMixin):
                 mean_val = df[col].mean()
                 df[col] = df[col].fillna(mean_val)
         return df
-
+    
     @staticmethod
     def _majority_vote_across_iterations(
-        imputations_list: list[pd.Series],
-    ) -> pd.Series:
+        imputations_list: list[pd.Series]
+        ) -> pd.Series:
         """
-        Dla podanej listy Series z wartościami
+        Dla podanej listy Series z wartościami 
         imputowanymi z kolejnych iteracji,
-        zwraca Series z najczęściej występującą
+        zwraca Series z najczęściej występującą 
         wartością (mode) w wierszu.
 
         Parameters:
@@ -774,7 +774,7 @@ class Imputer(BaseEstimator, TransformerMixin):
 
         Returns:
         pd.Series
-            Series z wartością najczęściej występującą
+            Series z wartością najczęściej występującą 
             w każdej obserwacji.
         """
         import collections
@@ -783,10 +783,44 @@ class Imputer(BaseEstimator, TransformerMixin):
         df.columns = [f"iter_{i}" for i in range(len(imputations_list))]
 
         return df.apply(
-            lambda row: (
-                collections.Counter(row.dropna()).most_common(1)[0][0]
-                if not row.dropna().empty
-                else np.nan
-            ),
-            axis=1,
+            lambda row: collections.Counter(row.dropna()).most_common(1)[0][0]
+            if not row.dropna().empty else np.nan, axis=1
         )
+
+
+# Przykłady użycia:
+if __name__ == "__main__":
+    import numpy as np
+    import pandas as pd
+
+    df = pd.DataFrame({
+        'col0': [1, 2, 3, 4, 5, 6, 7, 8, 9, 10],
+        'col1': [1, 2, np.nan, 4, 5, np.nan, 7, 8, 9, 10],
+        'col2': [np.nan, 3, 3, 4, 5, 6, np.nan, 8, 9, 10],
+        'col3': ['A', 'B', np.nan, 'B', 'A', 'A', 'B', np.nan, 'A', 'B']
+    })
+    custom_mapping = {
+        'col1': 'mean',
+        'col3': 'mode'
+    }
+    
+    list_num_columns = df.select_dtypes(['float64', 'int64']).columns.tolist()
+    list_cat_columns = df.select_dtypes(
+        ['object', 'category']
+        ).columns.tolist()
+
+    print("Raport imputacji:")
+    imputer = Imputer(
+        list_num_cols=list_num_columns,
+        list_cat_cols=list_cat_columns,
+        imp_custom_mapping=custom_mapping,
+        n_iter=3,
+        seed=42,
+        max_rows=500,
+        top_n_predictors=3,
+        verbose=True,
+        save_plots=True
+    )
+    df_imputed = imputer.fit_transform(df)
+    print("Dane po imputacji:")
+    print(df_imputed)
